@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3584e4"/>
+      <stop offset="100%" stop-color="#1a5fb4"/>
+    </linearGradient>
+    <linearGradient id="boxTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#dce8f8" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="boxLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c4dbf6"/>
+      <stop offset="100%" stop-color="#99c1f1"/>
+    </linearGradient>
+    <linearGradient id="boxRight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#eaf2fc"/>
+      <stop offset="100%" stop-color="#bfd7f5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Yuvarlatılmış modern uygulama arka planı -->
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
+
+  <!-- İzometrik paket küpü -->
+  <polygon points="64,28 96,46 64,64 32,46" fill="url(#boxTop)"/>
+  <polygon points="32,46 64,64 64,100 32,82" fill="url(#boxLeft)"/>
+  <polygon points="96,46 64,64 64,100 96,82" fill="url(#boxRight)"/>
+
+  <!-- Paket şeridi -->
+  <polygon points="48,37 80,55 72,59.5 40,41.5" fill="#1c71d8" opacity="0.28"/>
+
+  <!-- İndirme / kurulum ok rozeti -->
+  <circle cx="92" cy="90" r="19" fill="#2ec27e"/>
+  <path d="M92 80 v15 M85 89 l7 7 7-7" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

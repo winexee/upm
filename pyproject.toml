@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "universal-package-manager"
+version = "1.0.0"
+description = "Universal Package Manager (UPM) — Linux için GTK4 + Libadwaita tabanlı evrensel paket kurucu ve temiz kaldırıcı"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "Mehmet Akif Şahin", email = "winexee@users.noreply.github.com" },
+]
+maintainers = [
+    { name = "Mehmet Akif Şahin", email = "winexee@users.noreply.github.com" },
+]
+
+[project.urls]
+Homepage = "https://github.com/winexee/upm"
+Repository = "https://github.com/winexee/upm"
+Issues = "https://github.com/winexee/upm/issues"
+
+[project.scripts]
+upm = "upm.main:main"
+
+[tool.setuptools.packages.find]
+include = ["upm*"]

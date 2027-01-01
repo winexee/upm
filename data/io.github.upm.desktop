@@ -1,0 +1,17 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Universal Package Manager
+Name[tr]=Universal Package Manager
+GenericName=Package Manager
+GenericName[tr]=Evrensel Paket Yöneticisi
+Comment=Install Linux packages with one click and uninstall apps cleanly
+Comment[tr]=Linux paketlerini tek tıkla kurun ve uygulamaları artık bırakmadan kaldırın
+Exec=upm %f
+Icon=io.github.upm
+Terminal=false
+Categories=System;PackageManager;Settings;GTK;
+Keywords=package;deb;appimage;flatpak;rpm;installer;uninstaller;paket;kurulum;kaldırma;
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/x-iso9660-appimage;application/vnd.appimage;application/vnd.flatpak.ref;application/x-rpm;application/x-shellscript;text/x-shellscript;application/x-executable;
+StartupNotify=true
+StartupWMClass=io.github.upm

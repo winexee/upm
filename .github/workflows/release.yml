@@ -1,0 +1,40 @@
+name: Release (.deb)
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python ortamını doğrula ve testleri çalıştır
+        run: |
+          find upm tests -name '*.py' -print0 | xargs -0 python3 -m py_compile
+          python3 -m unittest discover -s tests -v
+
+      - name: .deb paketi ve SHA256SUMS.txt oluştur
+        run: |
+          chmod +x scripts/build-deb.sh
+          VERSION="${GITHUB_REF_NAME#v}"
+          ./scripts/build-deb.sh "$VERSION"
+          cd dist
+          sha256sum "upm_${VERSION}-1_all.deb" > SHA256SUMS.txt
+          ls -lh
+
+      - name: GitHub Release (Latest) yayınla
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            dist/upm_*.deb
+            dist/SHA256SUMS.txt
