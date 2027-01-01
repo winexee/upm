@@ -79,6 +79,7 @@ def find_app_icon_path() -> Optional[Path]:
     """Uygulamanın vektör simge dosyasını (io.github.upm.svg) bulur."""
     candidates = [
         Path(__file__).resolve().parent.parent / "data" / "io.github.upm.svg",
+        Path("/app/share/upm/data/io.github.upm.svg"),
         Path("/usr/share/upm/data/io.github.upm.svg"),
         Path.home() / ".local" / "share" / "icons" / "hicolor" / "scalable" / "apps" / "io.github.upm.svg",
         Path("/usr/share/icons/hicolor/scalable/apps/io.github.upm.svg"),

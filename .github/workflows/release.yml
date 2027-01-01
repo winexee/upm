@@ -1,4 +1,4 @@
-name: Release (.deb)
+name: Release (DEB, RPM, Arch, AppImage, Flatpak)
 
 on:
   push:
@@ -9,26 +9,162 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  test:
+    name: Doğrulama & Testler
     runs-on: ubuntu-latest
-
     steps:
       - name: Depoyu indir
         uses: actions/checkout@v4
 
-      - name: Python ortamını doğrula ve testleri çalıştır
+      - name: Python derleme, betik sözdizimi ve birim testler
         run: |
           find upm tests -name '*.py' -print0 | xargs -0 python3 -m py_compile
+          bash -n scripts/*.sh
           python3 -m unittest discover -s tests -v
 
-      - name: .deb paketi ve SHA256SUMS.txt oluştur
+  build-deb:
+    name: Build DEB
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .deb paketi oluştur
         run: |
           chmod +x scripts/build-deb.sh
           VERSION="${GITHUB_REF_NAME#v}"
           ./scripts/build-deb.sh "$VERSION"
-          cd dist
-          sha256sum "upm_${VERSION}-1_all.deb" > SHA256SUMS.txt
-          ls -lh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-deb
+          path: dist/upm_*-1_all.deb
+          if-no-files-found: error
+
+  build-rpm:
+    name: Build RPM
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: rpmbuild kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
+
+      - name: .rpm paketi oluştur
+        run: |
+          chmod +x scripts/build-rpm.sh
+          VERSION="${GITHUB_REF_NAME#v}"
+          ./scripts/build-rpm.sh "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-rpm
+          path: dist/upm-*-1.noarch.rpm
+          if-no-files-found: error
+
+  build-arch:
+    name: Build Arch (.pkg.tar.zst)
+    needs: test
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Arch derleme araçlarını kur ve root olmayan kullanıcı oluştur
+        run: |
+          pacman -Syu --noconfirm --needed base-devel python git
+          useradd -m builder
+          mkdir -p dist
+          chown -R builder:builder .
+
+      - name: .pkg.tar.zst paketi oluştur
+        run: |
+          chmod +x scripts/build-arch.sh
+          VERSION="${GITHUB_REF_NAME#v}"
+          su - builder -c "cd '$PWD' && ./scripts/build-arch.sh '$VERSION'"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-arch
+          path: dist/upm-*-1-any.pkg.tar.zst
+          if-no-files-found: error
+
+  build-appimage:
+    name: Build AppImage
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: appimagetool indir
+        run: |
+          curl -fSL -o /tmp/appimagetool-x86_64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool-x86_64.AppImage
+
+      - name: .AppImage paketi oluştur
+        run: |
+          chmod +x scripts/build-appimage.sh
+          VERSION="${GITHUB_REF_NAME#v}"
+          APPIMAGETOOL=/tmp/appimagetool-x86_64.AppImage ./scripts/build-appimage.sh "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-appimage
+          path: dist/UPM-*-x86_64.AppImage
+          if-no-files-found: error
+
+  build-flatpak:
+    name: Build Flatpak
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Flatpak & GNOME 47 runtime kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//47 org.gnome.Sdk//47
+
+      - name: .flatpak bundle oluştur
+        run: |
+          chmod +x scripts/build-flatpak.sh
+          VERSION="${GITHUB_REF_NAME#v}"
+          ./scripts/build-flatpak.sh "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-flatpak
+          path: dist/upm-*.flatpak
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release (Latest)
+    needs:
+      - build-deb
+      - build-rpm
+      - build-arch
+      - build-appimage
+      - build-flatpak
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tüm paket artifact'lerini indir
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Tek SHA256SUMS.txt oluştur
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: GitHub Release (Latest) yayınla
         uses: softprops/action-gh-release@v2
@@ -36,5 +172,4 @@ jobs:
           generate_release_notes: true
           make_latest: true
           files: |
-            dist/upm_*.deb
-            dist/SHA256SUMS.txt
+            release-assets/*

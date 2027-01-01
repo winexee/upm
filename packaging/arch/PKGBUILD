@@ -1,0 +1,39 @@
+# Maintainer: Mehmet Akif Şahin <winexee@users.noreply.github.com>
+pkgname=upm
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Universal Package Manager (UPM) — Evrensel Linux Paket Yöneticisi"
+arch=('any')
+url="https://github.com/winexee/upm"
+license=('MIT')
+depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'polkit')
+source=("${pkgname}-${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    cd "${srcdir}/${pkgname}-${pkgver}"
+
+    install -d "${pkgdir}/usr/bin"
+    install -d "${pkgdir}/usr/share/upm/data"
+    install -d "${pkgdir}/usr/share/applications"
+    install -d "${pkgdir}/usr/share/icons/hicolor/scalable/apps"
+
+    cp -a upm "${pkgdir}/usr/share/upm/"
+    find "${pkgdir}/usr/share/upm" -type d -name "__pycache__" -exec rm -rf {} +
+    find "${pkgdir}/usr/share/upm" -type f -name "*.py[co]" -delete
+
+    install -Dm644 data/io.github.upm.svg "${pkgdir}/usr/share/upm/data/io.github.upm.svg"
+    install -Dm644 data/io.github.upm.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/io.github.upm.svg"
+
+    sed 's|^Exec=upm %f$|Exec=/usr/bin/upm %f|' data/io.github.upm.desktop \
+        > "${pkgdir}/usr/share/applications/io.github.upm.desktop"
+    chmod 644 "${pkgdir}/usr/share/applications/io.github.upm.desktop"
+
+    cat > "${pkgdir}/usr/bin/upm" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+export PYTHONPATH="/usr/share/upm${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m upm.main "$@"
+EOF
+    chmod 755 "${pkgdir}/usr/bin/upm"
+}
