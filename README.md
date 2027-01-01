@@ -3,7 +3,7 @@
 **Universal Package Manager (UPM)**, Linux masaüstü ortamları için **Python 3 + GTK4 + Libadwaita** ile geliştirilmiş modern, güvenli ve evrensel bir paket kurucu ve uygulama yöneticisidir.
 
 - **Depo:** https://github.com/winexee/upm
-- **Geliştirici / Maintainer:** Mehmet Akif Şahin (`winexee`)
+- **Geliştirici / Maintainer:** Mehmet Akif  (`winexee`)
 
 ## Özellikler
 
