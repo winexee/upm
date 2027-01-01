@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import threading
 from typing import Callable, Optional
 
 import gi
@@ -12,8 +13,15 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
 from upm import __app_name__
+from upm.backends.custom_repo_backend import (
+    CustomRepository,
+    add_custom_repository,
+    remove_custom_repository,
+    validate_custom_repo_input,
+)
 from upm.backends.github_backend import format_github_repo_url
 from upm.config import AppSettings, apply_theme, save_settings
+from upm.i18n import t
 from upm.utils.privilege import has_command
 
 _SIDEBAR_ITEMS = (
@@ -50,6 +58,8 @@ class SettingsWindow(Adw.Window):
         self._on_repos_changed = on_repos_changed
         self._suppress_signals = False
         self._github_rows: list[Gtk.Widget] = []
+        self._custom_repo_rows: list[Gtk.Widget] = []
+        self._custom_repo_busy = False
 
         self.set_title("Ayarlar")
         self.set_default_size(700, 520)
@@ -291,7 +301,215 @@ class SettingsWindow(Adw.Window):
         box.append(self._github_empty_label)
 
         self._rebuild_github_repo_rows()
+
+        # Manuel / Özel Depo Ekle bölümü (GitHub Releases, APT/PPA, Flatpak .flatpakrepo)
+        lang = self._settings.language
+        self._custom_repo_group = Adw.PreferencesGroup()
+        self._custom_repo_group.set_title(t("custom_repo_group_title", lang))
+        self._custom_repo_group.set_description(t("custom_repo_group_desc", lang))
+
+        self._custom_type_keys = ("github", "apt_ppa", "flatpak")
+        type_model = Gtk.StringList.new(
+            [
+                t("custom_repo_type_github", lang),
+                t("custom_repo_type_apt_ppa", lang),
+                t("custom_repo_type_flatpak", lang),
+            ]
+        )
+        self._custom_type_row = Adw.ComboRow()
+        self._custom_type_row.set_title(t("custom_repo_type_label", lang))
+        self._custom_type_row.set_model(type_model)
+        self._custom_type_row.set_selected(0)
+        self._custom_type_row.connect("notify::selected", self._on_custom_type_changed)
+        self._custom_repo_group.add(self._custom_type_row)
+
+        self._custom_name_entry = Adw.EntryRow()
+        self._custom_name_entry.set_title(t("custom_repo_name_label", lang))
+        self._custom_repo_group.add(self._custom_name_entry)
+
+        self._custom_addr_entry = Adw.EntryRow()
+        self._custom_addr_entry.set_title(t("custom_repo_address_label", lang))
+        self._custom_addr_entry.set_tooltip_text(t("custom_repo_hint_github", lang))
+        self._custom_addr_entry.connect("changed", self._on_custom_addr_changed)
+        self._custom_addr_entry.connect("entry-activated", self._on_add_custom_repo)
+
+        self._custom_spinner = Gtk.Spinner()
+        self._custom_spinner.set_visible(False)
+        self._custom_spinner.set_valign(Gtk.Align.CENTER)
+        self._custom_addr_entry.add_suffix(self._custom_spinner)
+
+        self._custom_add_btn = Gtk.Button(label=t("custom_repo_add_btn", lang))
+        self._custom_add_btn.add_css_class("suggested-action")
+        self._custom_add_btn.add_css_class("pill")
+        self._custom_add_btn.set_valign(Gtk.Align.CENTER)
+        self._custom_add_btn.connect("clicked", self._on_add_custom_repo)
+        self._custom_addr_entry.add_suffix(self._custom_add_btn)
+
+        self._custom_repo_group.add(self._custom_addr_entry)
+        box.append(self._custom_repo_group)
+
+        self._custom_empty_label = Gtk.Label(label=t("custom_repo_empty", lang))
+        self._custom_empty_label.add_css_class("dim-label")
+        self._custom_empty_label.add_css_class("caption")
+        self._custom_empty_label.set_halign(Gtk.Align.START)
+        self._custom_empty_label.set_margin_start(4)
+        box.append(self._custom_empty_label)
+
+        self._rebuild_custom_repo_rows()
         return self._wrap_preferences_page(box)
+
+    def _get_selected_custom_kind(self) -> str:
+        idx = int(self._custom_type_row.get_selected())
+        if 0 <= idx < len(self._custom_type_keys):
+            return self._custom_type_keys[idx]
+        return "github"
+
+    def _on_custom_type_changed(self, _row: Adw.ComboRow, _param: object) -> None:
+        lang = self._settings.language
+        kind = self._get_selected_custom_kind()
+        hint_keys = {
+            "github": "custom_repo_hint_github",
+            "apt_ppa": "custom_repo_hint_apt_ppa",
+            "flatpak": "custom_repo_hint_flatpak",
+        }
+        self._custom_addr_entry.set_tooltip_text(t(hint_keys[kind], lang))
+        self._custom_addr_entry.remove_css_class("error")
+
+    def _on_custom_addr_changed(self, _entry: Adw.EntryRow) -> None:
+        self._custom_addr_entry.remove_css_class("error")
+
+    def _set_custom_repo_busy(self, busy: bool) -> None:
+        self._custom_repo_busy = busy
+        self._custom_add_btn.set_sensitive(not busy)
+        self._custom_type_row.set_sensitive(not busy)
+        self._custom_name_entry.set_sensitive(not busy)
+        self._custom_addr_entry.set_sensitive(not busy)
+        self._custom_spinner.set_visible(busy)
+        if busy:
+            self._custom_spinner.start()
+        else:
+            self._custom_spinner.stop()
+
+    def _rebuild_custom_repo_rows(self) -> None:
+        for row in self._custom_repo_rows:
+            self._custom_repo_group.remove(row)
+        self._custom_repo_rows.clear()
+
+        lang = self._settings.language
+        repos = self._settings.custom_repos
+        self._custom_empty_label.set_visible(len(repos) == 0)
+
+        for repo in repos:
+            row = Adw.ActionRow()
+            row.set_title(GLib.markup_escape_text(repo.name))
+            row.set_subtitle(GLib.markup_escape_text(repo.address))
+
+            badge = Gtk.Label(label=repo.badge_label)
+            badge.add_css_class("badge")
+            badge.add_css_class(repo.badge_css_class)
+            badge.set_valign(Gtk.Align.CENTER)
+            row.add_suffix(badge)
+
+            toggle = Gtk.Switch()
+            toggle.set_active(bool(repo.enabled))
+            toggle.set_valign(Gtk.Align.CENTER)
+            toggle.set_tooltip_text(t("custom_repo_toggle_tooltip", lang))
+            toggle.connect("state-set", self._on_toggle_custom_repo, repo)
+            row.add_suffix(toggle)
+
+            del_btn = Gtk.Button.new_from_icon_name("user-trash-symbolic")
+            del_btn.add_css_class("flat")
+            del_btn.set_valign(Gtk.Align.CENTER)
+            del_btn.set_tooltip_text(t("custom_repo_delete_tooltip", lang))
+            del_btn.connect("clicked", self._on_remove_custom_repo, repo)
+            row.add_suffix(del_btn)
+
+            self._custom_repo_group.add(row)
+            self._custom_repo_rows.append(row)
+
+    def _on_add_custom_repo(self, _widget: object) -> None:
+        if self._custom_repo_busy:
+            return
+        lang = self._settings.language
+        kind = self._get_selected_custom_kind()
+        raw_addr = self._custom_addr_entry.get_text()
+        raw_name = self._custom_name_entry.get_text()
+
+        repo, err = validate_custom_repo_input(kind, raw_addr, raw_name, lang=lang)
+        if err is not None or repo is None:
+            self._custom_addr_entry.add_css_class("error")
+            self._show_toast(err or t("custom_repo_err_empty", lang))
+            return
+
+        if self._settings.has_custom_repo(repo):
+            self._custom_addr_entry.add_css_class("error")
+            self._show_toast(t("custom_repo_err_duplicate", lang, name=repo.name))
+            return
+
+        self._set_custom_repo_busy(True)
+        if repo.repo_type != "github":
+            self._show_toast(t("custom_repo_adding", lang))
+
+        def worker() -> None:
+            ok, message = add_custom_repository(repo, lang=lang)
+            GLib.idle_add(self._on_add_custom_repo_finished, repo, ok, message)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_add_custom_repo_finished(
+        self, repo: CustomRepository, ok: bool, message: str
+    ) -> bool:
+        self._set_custom_repo_busy(False)
+        if not ok:
+            self._custom_addr_entry.add_css_class("error")
+            self._show_toast(message)
+            return False
+
+        self._settings.add_custom_repo_entry(repo)
+        save_settings(self._settings)
+        self._custom_addr_entry.remove_css_class("error")
+        self._custom_addr_entry.set_text("")
+        self._custom_name_entry.set_text("")
+        self._rebuild_custom_repo_rows()
+        self._show_toast(message)
+        return False
+
+    def _on_toggle_custom_repo(
+        self, _switch: Gtk.Switch, state: bool, repo: CustomRepository
+    ) -> bool:
+        self._settings.set_custom_repo_enabled(repo, state)
+        save_settings(self._settings)
+        return False
+
+    def _on_remove_custom_repo(
+        self, _btn: Gtk.Button, repo: CustomRepository
+    ) -> None:
+        if self._custom_repo_busy:
+            return
+        lang = self._settings.language
+        self._set_custom_repo_busy(True)
+        if repo.repo_type != "github":
+            self._show_toast(t("custom_repo_removing", lang))
+
+        def worker() -> None:
+            ok, message = remove_custom_repository(repo, lang=lang)
+            GLib.idle_add(self._on_remove_custom_repo_finished, repo, ok, message)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_remove_custom_repo_finished(
+        self, repo: CustomRepository, ok: bool, message: str
+    ) -> bool:
+        self._set_custom_repo_busy(False)
+        if not ok:
+            self._show_toast(message)
+            return False
+
+        self._settings.remove_custom_repo_entry(repo)
+        save_settings(self._settings)
+        self._rebuild_custom_repo_rows()
+        self._show_toast(message)
+        return False
 
     def _rebuild_github_repo_rows(self) -> None:
         for row in self._github_rows:

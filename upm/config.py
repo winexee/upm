@@ -9,7 +9,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from upm.backends.custom_repo_backend import CustomRepository
 from upm.backends.github_backend import parse_github_repo_url
+from upm.i18n import t
 
 VALID_LANGUAGES = ("tr", "en")
 VALID_THEMES = ("system", "light", "dark")
@@ -31,6 +33,7 @@ class AppSettings:
         default_factory=lambda: {"deb": True, "flatpak": True, "snap": True}
     )
     github_repos: list[str] = field(default_factory=list)
+    custom_repos: list[CustomRepository] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -38,7 +41,36 @@ class AppSettings:
             "theme": self.theme,
             "repos": {key: bool(self.repos.get(key, True)) for key in DEFAULT_REPOS},
             "github_repos": list(self.github_repos),
+            "custom_repos": [repo.to_dict() for repo in self.custom_repos],
         }
+
+    def has_custom_repo(self, repo: CustomRepository) -> bool:
+        """Aynı tür ve adreste bir özel deponun zaten kayıtlı olup olmadığını kontrol eder."""
+        key = repo.dedup_key
+        return any(existing.dedup_key == key for existing in self.custom_repos)
+
+    def add_custom_repo_entry(self, repo: CustomRepository) -> tuple[bool, str]:
+        """Özel depoyu mükerrer değilse listeye ekler."""
+        if self.has_custom_repo(repo):
+            return False, t("custom_repo_err_duplicate", self.language, name=repo.name)
+        self.custom_repos.append(repo)
+        return True, t("custom_repo_added", self.language, name=repo.name)
+
+    def remove_custom_repo_entry(self, repo: CustomRepository) -> bool:
+        """Özel depoyu kayıtlı listeden çıkarır."""
+        key = repo.dedup_key
+        before = len(self.custom_repos)
+        self.custom_repos = [r for r in self.custom_repos if r.dedup_key != key]
+        return len(self.custom_repos) < before
+
+    def set_custom_repo_enabled(self, repo: CustomRepository, enabled: bool) -> bool:
+        """Özel deponun etkin/devre dışı durumunu günceller."""
+        key = repo.dedup_key
+        for existing in self.custom_repos:
+            if existing.dedup_key == key:
+                existing.enabled = bool(enabled)
+                return True
+        return False
 
     def add_github_repo(self, raw_url: str) -> tuple[bool, Optional[str], str]:
         """GitHub depo URL'sini doğrular ve mükerrer değilse listeye ekler.
@@ -95,11 +127,24 @@ class AppSettings:
                     seen_gh.add(normalized.lower())
                     github_repos.append(normalized)
 
+        custom_repos: list[CustomRepository] = []
+        seen_custom: set[tuple[str, str]] = set()
+        raw_custom = data.get("custom_repos")
+        if isinstance(raw_custom, list):
+            for item in raw_custom:
+                if not isinstance(item, dict):
+                    continue
+                parsed_repo = CustomRepository.from_dict(item)
+                if parsed_repo is not None and parsed_repo.dedup_key not in seen_custom:
+                    seen_custom.add(parsed_repo.dedup_key)
+                    custom_repos.append(parsed_repo)
+
         return cls(
             language=language,
             theme=theme,
             repos=repos,
             github_repos=github_repos,
+            custom_repos=custom_repos,
         )
 
 
