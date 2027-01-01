@@ -12,5 +12,6 @@ build/
 *.pkg.tar.zst
 *.AppImage
 *.flatpak
+*.snap
 SHA256SUMS.txt
 .DS_Store

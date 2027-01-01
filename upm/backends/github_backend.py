@@ -268,14 +268,18 @@ def fetch_latest_release(
             raw_body = resp.read().decode("utf-8", errors="replace")
             data = json.loads(raw_body)
     except urllib.error.HTTPError as exc:
-        if exc.code == 404:
+        try:
+            code = exc.code
+            remaining = exc.headers.get("X-RateLimit-Remaining", "") if exc.headers else ""
+        finally:
+            exc.close()
+        if code == 404:
             return GitHubReleaseResult(
                 owner_repo=owner_repo,
                 success=False,
                 message="Depo bulunamadı veya yayınlanmış bir sürüm yok (404).",
             )
-        if exc.code == 403:
-            remaining = exc.headers.get("X-RateLimit-Remaining", "") if exc.headers else ""
+        if code == 403:
             if remaining == "0":
                 return GitHubReleaseResult(
                     owner_repo=owner_repo,
@@ -290,7 +294,7 @@ def fetch_latest_release(
         return GitHubReleaseResult(
             owner_repo=owner_repo,
             success=False,
-            message=f"GitHub API hatası (HTTP {exc.code}).",
+            message=f"GitHub API hatası (HTTP {code}).",
         )
     except (urllib.error.URLError, TimeoutError, OSError):
         return GitHubReleaseResult(

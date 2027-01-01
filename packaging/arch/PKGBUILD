@@ -1,6 +1,6 @@
 # Maintainer: Mehmet Akif Şahin <winexee@users.noreply.github.com>
 pkgname=upm
-pkgver=1.0.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="Universal Package Manager (UPM) — Evrensel Linux Paket Yöneticisi"
 arch=('any')

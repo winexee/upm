@@ -1,4 +1,4 @@
-%global _version %{?_version}%{!?_version:1.0.0}
+%global _version %{?_version}%{!?_version:1.2.0}
 
 Name:           upm
 Version:        %{_version}
@@ -75,5 +75,8 @@ fi
 /usr/share/icons/hicolor/scalable/apps/io.github.upm.svg
 
 %changelog
+* Fri Jan 01 2027 Mehmet Akif Şahin <winexee@users.noreply.github.com> - 1.2.0-1
+- Add manual custom repository support (APT/PPA, Flatpak, GitHub) and Snap packaging
+
 * Fri Jan 01 2027 Mehmet Akif Şahin <winexee@users.noreply.github.com> - 1.0.0-1
 - Initial release of Universal Package Manager (UPM)
