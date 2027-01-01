@@ -36,11 +36,33 @@
 
 ## Kurulum
 
-### `.deb` Paketi ile Kurulum (Ubuntu / Debian)
-[GitHub Releases](https://github.com/winexee/upm/releases/latest) sayfasından `upm_1.0.0-1_all.deb` dosyasını indirin ve kurun:
+[GitHub Releases (Latest)](https://github.com/winexee/upm/releases/latest) sayfasından dağıtımınıza uygun paketi indirin:
 
+### Ubuntu / Debian (`.deb`)
 ```bash
 sudo apt install ./upm_1.0.0-1_all.deb
+```
+
+### Fedora / RHEL / openSUSE (`.rpm`)
+```bash
+sudo dnf install ./upm-1.0.0-1.noarch.rpm
+```
+
+### Arch Linux / Manjaro (`.pkg.tar.zst`)
+```bash
+sudo pacman -U ./upm-1.0.0-1-any.pkg.tar.zst
+```
+
+### Taşınabilir (`.AppImage`)
+```bash
+chmod +x UPM-1.0.0-x86_64.AppImage
+./UPM-1.0.0-x86_64.AppImage
+```
+
+### Flatpak Bundle (`.flatpak`)
+```bash
+flatpak install --user ./upm-1.0.0.flatpak
+flatpak run io.github.upm
 ```
 
 ### Kaynak Koddan Çalıştırma
@@ -63,11 +85,14 @@ Yerel masaüstü entegrasyonu (`.desktop`, simge ve `~/.local/bin/upm`):
 ./scripts/install-local.sh
 ```
 
-## `.deb` Paketi Oluşturma
+## Paket Derleme Betikleri
 
 ```bash
-./scripts/build-deb.sh
-# Çıktı: dist/upm_1.0.0-1_all.deb
+./scripts/build-deb.sh       # dist/upm_1.0.0-1_all.deb
+./scripts/build-rpm.sh       # dist/upm-1.0.0-1.noarch.rpm
+./scripts/build-arch.sh      # dist/upm-1.0.0-1-any.pkg.tar.zst (Arch / container)
+./scripts/build-appimage.sh  # dist/UPM-1.0.0-x86_64.AppImage
+./scripts/build-flatpak.sh   # dist/upm-1.0.0.flatpak
 ```
 
 ## Testler

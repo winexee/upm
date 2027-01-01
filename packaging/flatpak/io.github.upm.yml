@@ -1,0 +1,39 @@
+app-id: io.github.upm
+runtime: org.gnome.Platform
+runtime-version: "47"
+sdk: org.gnome.Sdk
+command: upm
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=host
+  - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.freedesktop.PolicyKit1
+
+modules:
+  - name: upm
+    buildsystem: simple
+    build-commands:
+      - install -d /app/bin /app/share/upm/data /app/share/applications /app/share/icons/hicolor/scalable/apps
+      - cp -a upm /app/share/upm/
+      - find /app/share/upm -type d -name "__pycache__" -exec rm -rf {} +
+      - find /app/share/upm -type f -name "*.py[co]" -delete
+      - install -Dm644 data/io.github.upm.svg /app/share/upm/data/io.github.upm.svg
+      - install -Dm644 data/io.github.upm.svg /app/share/icons/hicolor/scalable/apps/io.github.upm.svg
+      - sed 's|^Exec=upm %f$|Exec=/app/bin/upm %f|' data/io.github.upm.desktop > /app/share/applications/io.github.upm.desktop
+      - chmod 0644 /app/share/applications/io.github.upm.desktop
+      - |
+        cat > /app/bin/upm <<'EOF'
+        #!/usr/bin/env bash
+        set -euo pipefail
+        export PYTHONPATH="/app/share/upm${PYTHONPATH:+:$PYTHONPATH}"
+        exec python3 -m upm.main "$@"
+        EOF
+      - chmod 0755 /app/bin/upm
+    sources:
+      - type: dir
+        path: ../..
